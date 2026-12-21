@@ -49,7 +49,7 @@ class SearchAd(Resource):
         return []
 
     @classmethod
-    def from_message(cls, message: Message, names: dict[str, str] | None = None) -> Self:
+    def from_message(cls, message: Message, *, names: dict[str, str] | None = None) -> Self:
         ad = message.ad.responsive_search_ad
         headlines = [Headline.from_message(message) for message in ad.headlines]
         name = cls.normalized_name(message.resource_name, name=headlines[0].text, names=names)
@@ -66,7 +66,11 @@ class SearchAd(Resource):
 @dataclass(kw_only=True)
 class SearchAdGroup(Resource):
     name: str
+    keywords: list[str]
     ads: list[SearchAd] = field(compare=False)
+
+    def __post_init__(self) -> None:
+        self.keywords = sorted(set(self.keywords))
 
     def __str__(self) -> str:
         return f'{self.name} {super().__str__()}'
@@ -76,13 +80,19 @@ class SearchAdGroup(Resource):
 
     @classmethod
     def from_message(
-        cls, message: Message, ads: list[SearchAd], names: dict[str, str] | None = None,
+        cls,
+        message: Message,
+        *,
+        keywords: list[str],
+        ads: list[SearchAd],
+        names: dict[str, str] | None = None,
     ) -> Self:
         name = cls.normalized_name(message.resource_name, name=message.name, names=names)
         return cls(
             resource_name=name,
             resource_id=message.resource_name,
             name=message.name,
+            keywords=keywords,
             ads=ads,
         )
 
@@ -100,7 +110,11 @@ class SearchCampaign(Resource):
 
     @classmethod
     def from_message(
-        cls, message: Message, ad_groups: list[SearchAdGroup], names: dict[str, str] | None = None,
+        cls,
+        message: Message,
+        *,
+        ad_groups: list[SearchAdGroup],
+        names: dict[str, str] | None = None,
     ) -> Self:
         name = cls.normalized_name(message.resource_name, name=message.name, names=names)
         return cls(

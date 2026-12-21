@@ -8,7 +8,6 @@ EXISTING_AD = SearchAd(
         Headline('MindLab', pinned_to=1),
         Headline('Data science toolbox', pinned_to=2),
         Headline('Open source', pinned_to=3),
-        Headline('New headline'),  # added line to trigger changes
     ],
     descriptions=[
         Description(
@@ -24,6 +23,11 @@ EXISTING_AD = SearchAd(
 EXISTING_AD_GROUP = SearchAdGroup(
     resource_name='mindlab',
     name='MindLab',
+    keywords=[
+        '"matplotlib"',
+        '"python data science"',
+        '[new test keyword]',  # added line to trigger changes
+    ],
     ads=[EXISTING_AD],
 )
 
@@ -44,6 +48,7 @@ NEW_AD = SearchAd(
 NEW_AD_GROUP = SearchAdGroup(
     resource_name='new_ad_group',
     name='New ad group',
+    keywords=['new keyword'],
     ads=[NEW_AD],
 )
 

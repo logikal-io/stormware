@@ -138,6 +138,30 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
             ads[row.ad_group_ad.ad_group].append(ad)
         return dict(ads)
 
+    def search_keywords(self, customer_id: str | None = None) -> dict[str, list[str]]:
+        """
+        Return search keywords, grouped by ad group resource ID.
+        """
+        logger.info('Loading Google Ads search keywords')
+        query = """
+            SELECT ad_group_criterion.ad_group,
+                   ad_group_criterion.keyword.text,
+                   ad_group_criterion.keyword.match_type,
+                   ad_group_criterion.negative
+            FROM ad_group_criterion
+            WHERE campaign.advertising_channel_type = 'SEARCH'
+              AND ad_group_criterion.type = 'KEYWORD'
+              AND ad_group_criterion.status != 'REMOVED'
+        """
+        formats = {'BROAD': '{}', 'PHRASE': '"{}"', 'EXACT': '[{}]'}
+        keywords: dict[str, list[str]] = defaultdict(list)
+        for row in self._search_query_rows(query=query, customer_id=customer_id):
+            criterion = row.ad_group_criterion
+            keyword = MessageToDict(criterion.keyword, preserving_proto_field_name=True)
+            text = formats[keyword['match_type']].format(keyword['text'])
+            keywords[criterion.ad_group].append(f'-{text}' if criterion.negative else text)
+        return dict(keywords)
+
     def search_ad_groups(
         self, names: dict[str, str] | None = None, customer_id: str | None = None,
     ) -> dict[str, list[SearchAdGroup]]:
@@ -146,6 +170,7 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
         """
         logger.info('Loading Google Ads search ad groups')
         search_ads = self.search_ads(customer_id=customer_id, names=names)
+        search_keywords = self.search_keywords(customer_id=customer_id)
         query = """
             SELECT ad_group.name,
                    ad_group.resource_name,
@@ -155,8 +180,13 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
         """
         ad_groups: dict[str, list[SearchAdGroup]] = defaultdict(list)
         for row in self._search_query_rows(query=query, customer_id=customer_id):
-            ads = search_ads.get(row.ad_group.resource_name, [])
-            ad_group = SearchAdGroup.from_message(row.ad_group, names=names, ads=ads)
+            resource_id = row.ad_group.resource_name
+            ad_group = SearchAdGroup.from_message(
+                row.ad_group,
+                names=names,
+                ads=search_ads.get(resource_id, []),
+                keywords=search_keywords.get(resource_id, []),
+            )
             ad_groups[row.ad_group.campaign].append(ad_group)
 
         return dict(ad_groups)
