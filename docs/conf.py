@@ -29,6 +29,7 @@ intersphinx_mapping = {
 }
 nitpick_ignore = [
     ('py:class', 'bingads.authorization.AuthorizationData'),
+    ('py:class', 'google.protobuf.message.Message'),
     ('py:class', 'openapi_client.models.customer.advertiser_account.AdvertiserAccount'),
     ('py:class', 'openapi_client.models.reporting.report_request.ReportRequest'),
 ]

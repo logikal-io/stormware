@@ -1,14 +1,10 @@
+from dataclasses import replace
+
 import pandas
 from pandas.testing import assert_frame_equal
-from pytest import raises
 
 from stormware.google.ads import GoogleAds
-
-
-def test_report_errors() -> None:
-    with GoogleAds() as google_ads:
-        with raises(ValueError, match='specify the customer ID'):
-            google_ads.report('')
+from tests.stormware.integration.ads.test_ads.google_ads import EXISTING_CAMPAIGN
 
 
 def test_report(google_ads: GoogleAds) -> None:
@@ -19,7 +15,7 @@ def test_report(google_ads: GoogleAds) -> None:
             metrics.impressions,
             metrics.clicks
         FROM campaign
-        WHERE segments.date = '2026-06-26'
+        WHERE segments.date = '2026-06-26' AND campaign.name = 'MindLab'
     """)
     expected = pandas.DataFrame({
         'campaign.resource_name': ['customers/2288340350/campaigns/23970238275'],
@@ -38,3 +34,9 @@ def test_empty_report(google_ads: GoogleAds) -> None:
         WHERE campaign.name = 'non-existent'
     """)
     assert_frame_equal(report, pandas.DataFrame())
+
+
+def test_campaigns(google_ads: GoogleAds) -> None:
+    campaigns = google_ads.search_campaigns()
+    resource_id = 'customers/2288340350/campaigns/23970238275'
+    assert replace(EXISTING_CAMPAIGN, resource_id=resource_id) in campaigns

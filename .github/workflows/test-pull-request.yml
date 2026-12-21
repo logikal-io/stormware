@@ -6,7 +6,7 @@ jobs:
     name: Run Python tests
     uses: logikal-io/github-workflows/.github/workflows/python-run-tests.yml@v12
     with:
-      pytest-args: -m "integration or not integration"
+      pytest-args: -m 'integration or not integration'
       aws-role: arn:aws:iam::979401941518:role/testing-stormware-logikal-io
       aws-region: eu-central-2
       gcp-workload-identity-provider: "projects/535697707941/locations/global/\

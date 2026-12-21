@@ -82,6 +82,10 @@ You can install the Google Ads connector through the ``google-ads`` extra:
 
 .. autoclass:: stormware.google.ads.GoogleAds
 
+Resources
+.........
+.. automodule:: stormware.google.ads.resources
+
 Google BigQuery
 ~~~~~~~~~~~~~~~
 You can install the Google BigQuery connector through the ``google-bigquery`` extra:

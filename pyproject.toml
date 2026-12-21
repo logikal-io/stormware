@@ -21,6 +21,9 @@ classifiers = [
 ]
 dynamic = ['version', 'dependencies', 'optional-dependencies']
 
+[project.scripts]
+ma = 'stormware.ads.ma:main'
+
 [project.urls]
 'Documentation' = 'https://docs.logikal.io/stormware/'
 'Release notes' = 'https://github.com/logikal-io/stormware/releases'
@@ -31,6 +34,7 @@ dynamic = ['version', 'dependencies', 'optional-dependencies']
 dependencies = {file = 'requirements/core.txt'}
 
 [tool.setuptools.dynamic.optional-dependencies]
+ads = {file = 'requirements/extras/ads.txt'}
 google = {file = 'requirements/extras/google.txt'}
 google-ads = {file = 'requirements/extras/google_ads.txt'}
 google-bigquery = {file = 'requirements/extras/google_bigquery.txt'}
@@ -39,13 +43,22 @@ facebook = {file = 'requirements/extras/facebook.txt'}
 microsoft = {file = 'requirements/extras/microsoft.txt'}
 
 [tool.setuptools]
-packages = ['stormware', 'stormware.amazon', 'stormware.google', 'stormware.microsoft']
+packages = [
+  'stormware',
+  'stormware.ads',
+  'stormware.amazon',
+  'stormware.google',
+  'stormware.google.ads',
+  'stormware.microsoft',
+]
 
 [tool.stormware]
 organization = 'logikal.io'
 
 [tool.stormware.google]
 service_account_email = 'testing@stormware-logikal-io.iam.gserviceaccount.com'
+ads_customer_id = '228-834-0350'  # Logikal GmbH
+ads_oauth_user_email = 'test.user@logikal.io'
 
 [[tool.mypy.overrides]]
 ignore_missing_imports = true
