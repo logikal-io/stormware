@@ -8,8 +8,8 @@ from google.protobuf.message import Message
 from stormware.ads.resource import Resource
 
 
-def _message_field(message: Message, field_name: str) -> Any:
-    return MessageToDict(message, preserving_proto_field_name=True).get(field_name)
+def _message_field(message: Message, field_name: str, default: Any = None) -> Any:
+    return MessageToDict(message, preserving_proto_field_name=True).get(field_name, default)
 
 
 @dataclass
@@ -180,11 +180,58 @@ class StructuredSnippet:
         return cls(header=snippet.header, values=list(snippet.values))
 
 
+@dataclass(kw_only=True, order=True)
+class Call:
+    country_code: str
+    phone_number: str
+
+    @classmethod
+    def from_message(cls, message: Message) -> Self:
+        call = message.call_asset
+        return cls(country_code=call.country_code, phone_number=call.phone_number)
+
+
+@dataclass(kw_only=True, order=True)
+class WhatsAppMessage:
+    country_code: str
+    phone_number: str
+    starter_message: str
+    call_to_action: str = ''
+    call_to_action_description: str = ''
+
+    def __repr__(self) -> str:
+        args = [
+            f'country_code={self.country_code!r}',
+            f'phone_number={self.phone_number!r}',
+            f'starter_message={self.starter_message!r}',
+        ]
+        if self.call_to_action:
+            args.append(f'call_to_action={self.call_to_action!r}')
+        if self.call_to_action_description:
+            args.append(f'call_to_action_description={self.call_to_action_description!r}')
+        return f'WhatsAppMessage({", ".join(args)})'
+
+    @classmethod
+    def from_message(cls, message: Message) -> Self:
+        business_message = message.business_message_asset
+        whatsapp = business_message.whatsapp_info
+        action = business_message.call_to_action
+        return cls(
+            country_code=whatsapp.country_code,
+            phone_number=whatsapp.phone_number,
+            starter_message=business_message.starter_message,
+            call_to_action=_message_field(action, 'call_to_action_selection', ''),
+            call_to_action_description=_message_field(action, 'call_to_action_description', ''),
+        )
+
+
 @dataclass(kw_only=True)
 class Assets:
     sitelinks: list[Sitelink] = field(default_factory=list)
     callouts: list[Callout] = field(default_factory=list)
     structured_snippets: list[StructuredSnippet] = field(default_factory=list)
+    calls: list[Call] = field(default_factory=list)
+    whatsapp_messages: list[WhatsAppMessage] = field(default_factory=list)
 
 
 @dataclass(kw_only=True)
@@ -194,12 +241,16 @@ class SearchCampaign(Resource):
     sitelinks: list[Sitelink]
     callouts: list[Callout]
     structured_snippets: list[StructuredSnippet]
+    calls: list[Call]
+    whatsapp_messages: list[WhatsAppMessage] = field(default_factory=list)
     ad_groups: list[SearchAdGroup] = field(compare=False)
 
     def __post_init__(self) -> None:
         self.sitelinks = sorted(self.sitelinks)
         self.callouts = sorted(self.callouts)
         self.structured_snippets = sorted(self.structured_snippets)
+        self.calls = sorted(self.calls)
+        self.whatsapp_messages = sorted(self.whatsapp_messages)
 
     def __str__(self) -> str:
         return f'{self.name} {super().__str__()}'
@@ -212,9 +263,7 @@ class SearchCampaign(Resource):
         cls,
         message: Message,
         *,
-        sitelinks: list[Sitelink],
-        callouts: list[Callout],
-        structured_snippets: list[StructuredSnippet],
+        assets: Assets,
         ad_groups: list[SearchAdGroup],
         names: dict[str, str] | None = None,
     ) -> Self:
@@ -225,8 +274,10 @@ class SearchCampaign(Resource):
             resource_id=campaign.resource_name,
             name=campaign.name,
             budget=Budget.from_message(message),
-            sitelinks=sitelinks,
-            callouts=callouts,
-            structured_snippets=structured_snippets,
+            sitelinks=assets.sitelinks,
+            callouts=assets.callouts,
+            structured_snippets=assets.structured_snippets,
+            calls=assets.calls,
+            whatsapp_messages=assets.whatsapp_messages,
             ad_groups=ad_groups,
         )

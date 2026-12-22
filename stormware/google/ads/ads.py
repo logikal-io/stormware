@@ -16,7 +16,8 @@ from stormware.ads.ads import AdsManager
 from stormware.ads.resource import Resource
 from stormware.client_manager import ClientManager
 from stormware.google.ads.resources import (
-    Assets, Callout, SearchAd, SearchAdGroup, SearchCampaign, Sitelink, StructuredSnippet,
+    Assets, Call, Callout, SearchAd, SearchAdGroup, SearchCampaign, Sitelink, StructuredSnippet,
+    WhatsAppMessage,
 )
 from stormware.google.auth import GCPAuth
 from stormware.google.connector import Connector
@@ -206,9 +207,18 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
                    asset.sitelink_asset.description2,
                    asset.callout_asset.callout_text,
                    asset.structured_snippet_asset.header,
-                   asset.structured_snippet_asset.values
+                   asset.structured_snippet_asset.values,
+                   asset.call_asset.country_code,
+                   asset.call_asset.phone_number,
+                   asset.business_message_asset.whatsapp_info.country_code,
+                   asset.business_message_asset.whatsapp_info.phone_number,
+                   asset.business_message_asset.starter_message,
+                   asset.business_message_asset.call_to_action.call_to_action_selection,
+                   asset.business_message_asset.call_to_action.call_to_action_description
             FROM campaign_asset
-            WHERE campaign_asset.field_type IN ('SITELINK', 'CALLOUT', 'STRUCTURED_SNIPPET')
+            WHERE campaign_asset.field_type IN (
+                'SITELINK', 'CALLOUT', 'STRUCTURED_SNIPPET', 'CALL', 'BUSINESS_MESSAGE'
+            )
               AND campaign_asset.source = 'ADVERTISER'
               AND campaign_asset.status != 'REMOVED'
         """
@@ -223,6 +233,10 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
             elif row.asset.HasField('structured_snippet_asset'):
                 structured_snippet = StructuredSnippet.from_message(row.asset)
                 campaign_assets.structured_snippets.append(structured_snippet)
+            elif row.asset.HasField('call_asset'):
+                campaign_assets.calls.append(Call.from_message(row.asset))
+            elif row.asset.business_message_asset.HasField('whatsapp_info'):
+                campaign_assets.whatsapp_messages.append(WhatsAppMessage.from_message(row.asset))
         return dict(assets)
 
     def search_campaigns(
@@ -249,9 +263,7 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
             assets = search_campaign_assets.get(campaign_id, Assets())
             campaign = SearchCampaign.from_message(
                 row,
-                sitelinks=assets.sitelinks,
-                callouts=assets.callouts,
-                structured_snippets=assets.structured_snippets,
+                assets=assets,
                 ad_groups=search_ad_groups.get(campaign_id, []),
                 names=names,
             )
@@ -262,8 +274,8 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
     def ads_header() -> str:  # pylint: disable=arguments-differ
         return """
             from stormware.google.ads.resources import (
-                Budget, Callout, Description, Headline, SearchAd, SearchAdGroup, SearchCampaign,
-                Sitelink, StructuredSnippet,
+                Budget, Call, Callout, Description, Headline, SearchAd, SearchAdGroup,
+                SearchCampaign, Sitelink, StructuredSnippet, WhatsAppMessage,
             )
         """
 

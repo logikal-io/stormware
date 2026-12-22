@@ -38,6 +38,7 @@ EXISTING_CAMPAIGN = SearchCampaign(
     sitelinks=[],
     callouts=[],
     structured_snippets=[],
+    calls=[],
     ad_groups=[EXISTING_AD_GROUP],
 )
 
@@ -63,6 +64,7 @@ NEW_CAMPAIGN = SearchCampaign(
     sitelinks=[],
     callouts=[],
     structured_snippets=[],
+    calls=[],
     ad_groups=[NEW_AD_GROUP],
 )
 
