@@ -201,14 +201,17 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
         search_ad_groups = self.search_ad_groups(names=names, customer_id=customer_id)
         query = """
             SELECT campaign.name,
-                   campaign.resource_name
+                   campaign.resource_name,
+                   campaign_budget.amount_micros,
+                   campaign_budget.total_amount_micros,
+                   customer.currency_code
             FROM campaign
             WHERE campaign.advertising_channel_type = 'SEARCH' AND campaign.status != 'REMOVED'
         """
         campaigns: list[SearchCampaign] = []
         for row in self._search_query_rows(query=query, customer_id=customer_id):
             ad_groups = search_ad_groups.get(row.campaign.resource_name, [])
-            campaign = SearchCampaign.from_message(row.campaign, names=names, ad_groups=ad_groups)
+            campaign = SearchCampaign.from_message(row, names=names, ad_groups=ad_groups)
             campaigns.append(campaign)
         return campaigns
 
@@ -216,7 +219,7 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
     def ads_header() -> str:  # pylint: disable=arguments-differ
         return """
             from stormware.google.ads.resources import (
-                Description, Headline, SearchAd, SearchAdGroup, SearchCampaign,
+                Budget, Description, Headline, SearchAd, SearchAdGroup, SearchCampaign,
             )
         """
 

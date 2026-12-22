@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
-from typing import Any, Self
+from decimal import Decimal
+from typing import Any, Literal, Self
 
 from google.protobuf.json_format import MessageToDict
 from google.protobuf.message import Message
@@ -98,8 +99,44 @@ class SearchAdGroup(Resource):
 
 
 @dataclass(kw_only=True)
+class Budget:
+    amount: Decimal
+    currency_code: str
+    period: Literal['daily', 'total']
+
+    def __init__(
+        self,
+        *,
+        amount: str | Decimal,
+        currency_code: str,
+        period: Literal['daily', 'total'],
+    ) -> None:
+        self.amount = Decimal(amount)
+        self.currency_code = currency_code
+        self.period = period
+
+    def __repr__(self) -> str:
+        return (
+            f'Budget(amount={str(self.amount)!r}, currency_code={self.currency_code!r}, '
+            f'period={self.period!r})'
+        )
+
+    @classmethod
+    def from_message(cls, message: Message) -> Self:
+        budget = message.campaign_budget
+        is_total = budget.HasField('total_amount_micros')
+        amount_micros = budget.total_amount_micros if is_total else budget.amount_micros
+        return cls(
+            amount=Decimal(amount_micros).scaleb(-6).quantize(Decimal('0.01')),
+            currency_code=message.customer.currency_code,
+            period='total' if is_total else 'daily',
+        )
+
+
+@dataclass(kw_only=True)
 class SearchCampaign(Resource):
     name: str
+    budget: Budget
     ad_groups: list[SearchAdGroup] = field(compare=False)
 
     def __str__(self) -> str:
@@ -116,10 +153,12 @@ class SearchCampaign(Resource):
         ad_groups: list[SearchAdGroup],
         names: dict[str, str] | None = None,
     ) -> Self:
-        name = cls.normalized_name(message.resource_name, name=message.name, names=names)
+        campaign = message.campaign
+        name = cls.normalized_name(campaign.resource_name, name=campaign.name, names=names)
         return cls(
             resource_name=name,
-            resource_id=message.resource_name,
-            name=message.name,
+            resource_id=campaign.resource_name,
+            name=campaign.name,
             ad_groups=ad_groups,
+            budget=Budget.from_message(message),
         )

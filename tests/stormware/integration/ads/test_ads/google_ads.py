@@ -1,5 +1,5 @@
 from stormware.google.ads.resources import (
-    Description, Headline, SearchAd, SearchAdGroup, SearchCampaign,
+    Budget, Description, Headline, SearchAd, SearchAdGroup, SearchCampaign,
 )
 
 EXISTING_AD = SearchAd(
@@ -35,6 +35,7 @@ EXISTING_CAMPAIGN = SearchCampaign(
     resource_name='mindlab',
     name='MindLab',
     ad_groups=[EXISTING_AD_GROUP],
+    budget=Budget(amount='10.00', currency_code='CHF', period='daily'),
 )
 
 NEW_AD = SearchAd(
@@ -55,6 +56,7 @@ NEW_AD_GROUP = SearchAdGroup(
 NEW_CAMPAIGN = SearchCampaign(
     resource_name='new_campaign',
     name='New campaign',
+    budget=Budget(amount='10.00', currency_code='CHF', period='daily'),
     ad_groups=[NEW_AD_GROUP],
 )
 
