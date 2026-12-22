@@ -16,8 +16,8 @@ from stormware.ads.ads import AdsManager
 from stormware.ads.resource import Resource
 from stormware.client_manager import ClientManager
 from stormware.google.ads.resources import (
-    Assets, Call, Callout, SearchAd, SearchAdGroup, SearchCampaign, Sitelink, StructuredSnippet,
-    WhatsAppMessage,
+    Assets, Call, Callout, SearchAd, SearchAdGroup,
+    SearchCampaign, Sitelink, StructuredSnippet, WhatsAppMessage,
 )
 from stormware.google.auth import GCPAuth
 from stormware.google.connector import Connector

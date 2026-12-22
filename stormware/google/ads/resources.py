@@ -6,6 +6,7 @@ from google.protobuf.json_format import MessageToDict
 from google.protobuf.message import Message
 
 from stormware.ads.resource import Resource
+from stormware.ads.utils import CompactDataclass
 
 
 def _message_field(message: Message, field_name: str, default: Any = None) -> Any:
@@ -36,12 +37,12 @@ class Description:
         return cls(message.text, pinned_to=pinned_to)
 
 
-@dataclass(kw_only=True)
-class SearchAd(Resource):
+@dataclass(kw_only=True, repr=False)
+class SearchAd(CompactDataclass, Resource):
     headlines: list[Headline]
     descriptions: list[Description]
     urls: list[str]
-    mobile_urls: list[str]
+    mobile_urls: list[str] = field(default_factory=list)
 
     def __str__(self) -> str:
         return f'{self.headlines[0].text} {super().__str__()}'
@@ -98,8 +99,8 @@ class SearchAdGroup(Resource):
         )
 
 
-@dataclass(kw_only=True)
-class Budget:
+@dataclass(kw_only=True, repr=False)
+class Budget(CompactDataclass):
     amount: Decimal
     currency_code: str
     period: Literal['daily', 'total']
@@ -115,12 +116,6 @@ class Budget:
         self.currency_code = currency_code
         self.period = period
 
-    def __repr__(self) -> str:
-        return (
-            f'Budget(amount={str(self.amount)!r}, currency_code={self.currency_code!r}, '
-            f'period={self.period!r})'
-        )
-
     @classmethod
     def from_message(cls, message: Message) -> Self:
         budget = message.campaign_budget
@@ -133,20 +128,12 @@ class Budget:
         )
 
 
-@dataclass(kw_only=True, order=True)
-class Sitelink:
+@dataclass(kw_only=True, order=True, repr=False)
+class Sitelink(CompactDataclass):
     text: str
     urls: list[str]
     mobile_urls: list[str] = field(default_factory=list)
     descriptions: list[str] = field(default_factory=list)
-
-    def __repr__(self) -> str:
-        args = [f'text={self.text!r}', f'urls={self.urls!r}']
-        if self.mobile_urls:
-            args.append(f'mobile_urls={self.mobile_urls!r}')
-        if self.descriptions:
-            args.append(f'descriptions={self.descriptions!r}')
-        return f'Sitelink({", ".join(args)})'
 
     @classmethod
     def from_message(cls, message: Message) -> Self:
@@ -191,25 +178,13 @@ class Call:
         return cls(country_code=call.country_code, phone_number=call.phone_number)
 
 
-@dataclass(kw_only=True, order=True)
-class WhatsAppMessage:
+@dataclass(kw_only=True, order=True, repr=False)
+class WhatsAppMessage(CompactDataclass):
     country_code: str
     phone_number: str
     starter_message: str
     call_to_action: str = ''
     call_to_action_description: str = ''
-
-    def __repr__(self) -> str:
-        args = [
-            f'country_code={self.country_code!r}',
-            f'phone_number={self.phone_number!r}',
-            f'starter_message={self.starter_message!r}',
-        ]
-        if self.call_to_action:
-            args.append(f'call_to_action={self.call_to_action!r}')
-        if self.call_to_action_description:
-            args.append(f'call_to_action_description={self.call_to_action_description!r}')
-        return f'WhatsAppMessage({", ".join(args)})'
 
     @classmethod
     def from_message(cls, message: Message) -> Self:
@@ -234,8 +209,8 @@ class Assets:
     whatsapp_messages: list[WhatsAppMessage] = field(default_factory=list)
 
 
-@dataclass(kw_only=True)
-class SearchCampaign(Resource):
+@dataclass(kw_only=True, repr=False)
+class SearchCampaign(CompactDataclass, Resource):  # pylint: disable=too-many-instance-attributes
     name: str
     budget: Budget
     sitelinks: list[Sitelink]
