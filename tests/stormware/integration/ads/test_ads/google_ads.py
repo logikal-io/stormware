@@ -16,8 +16,8 @@ EXISTING_AD = SearchAd(
         ),
         Description('Open source and completely free.', pinned_to=2),
     ],
-    final_urls=['https://docs.logikal.io/mindlab/latest/'],
-    final_mobile_urls=[],
+    urls=['https://docs.logikal.io/mindlab/latest/'],
+    mobile_urls=[],
 )
 
 EXISTING_AD_GROUP = SearchAdGroup(
@@ -34,16 +34,19 @@ EXISTING_AD_GROUP = SearchAdGroup(
 EXISTING_CAMPAIGN = SearchCampaign(
     resource_name='mindlab',
     name='MindLab',
-    ad_groups=[EXISTING_AD_GROUP],
     budget=Budget(amount='10.00', currency_code='CHF', period='daily'),
+    sitelinks=[],
+    callouts=[],
+    structured_snippets=[],
+    ad_groups=[EXISTING_AD_GROUP],
 )
 
 NEW_AD = SearchAd(
     resource_name='new_ad',
     headlines=[Headline('New ad')],
     descriptions=[Description('New ad description')],
-    final_urls=['https://logikal.io'],
-    final_mobile_urls=[],
+    urls=['https://logikal.io'],
+    mobile_urls=[],
 )
 
 NEW_AD_GROUP = SearchAdGroup(
@@ -57,6 +60,9 @@ NEW_CAMPAIGN = SearchCampaign(
     resource_name='new_campaign',
     name='New campaign',
     budget=Budget(amount='10.00', currency_code='CHF', period='daily'),
+    sitelinks=[],
+    callouts=[],
+    structured_snippets=[],
     ad_groups=[NEW_AD_GROUP],
 )
 

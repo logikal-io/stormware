@@ -15,7 +15,9 @@ from logikal_utils.project import tool_config
 from stormware.ads.ads import AdsManager
 from stormware.ads.resource import Resource
 from stormware.client_manager import ClientManager
-from stormware.google.ads.resources import SearchAd, SearchAdGroup, SearchCampaign
+from stormware.google.ads.resources import (
+    Assets, Callout, SearchAd, SearchAdGroup, SearchCampaign, Sitelink, StructuredSnippet,
+)
 from stormware.google.auth import GCPAuth
 from stormware.google.connector import Connector
 
@@ -191,6 +193,38 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
 
         return dict(ad_groups)
 
+    def search_campaign_assets(self, customer_id: str | None = None) -> dict[str, Assets]:
+        """
+        Return Google Ads search campaign assets, grouped by campaign resource ID.
+        """
+        query = """
+            SELECT campaign_asset.campaign,
+                   asset.final_urls,
+                   asset.final_mobile_urls,
+                   asset.sitelink_asset.link_text,
+                   asset.sitelink_asset.description1,
+                   asset.sitelink_asset.description2,
+                   asset.callout_asset.callout_text,
+                   asset.structured_snippet_asset.header,
+                   asset.structured_snippet_asset.values
+            FROM campaign_asset
+            WHERE campaign_asset.field_type IN ('SITELINK', 'CALLOUT', 'STRUCTURED_SNIPPET')
+              AND campaign_asset.source = 'ADVERTISER'
+              AND campaign_asset.status != 'REMOVED'
+        """
+        logger.info('Loading Google Ads search campaign assets')
+        assets: dict[str, Assets] = defaultdict(Assets)
+        for row in self._search_query_rows(query=query, customer_id=customer_id):
+            campaign_assets = assets[row.campaign_asset.campaign]
+            if row.asset.HasField('sitelink_asset'):
+                campaign_assets.sitelinks.append(Sitelink.from_message(row.asset))
+            elif row.asset.HasField('callout_asset'):
+                campaign_assets.callouts.append(Callout.from_message(row.asset))
+            elif row.asset.HasField('structured_snippet_asset'):
+                structured_snippet = StructuredSnippet.from_message(row.asset)
+                campaign_assets.structured_snippets.append(structured_snippet)
+        return dict(assets)
+
     def search_campaigns(
         self, names: dict[str, str] | None = None, customer_id: str | None = None
     ) -> list[SearchCampaign]:
@@ -199,6 +233,7 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
         """
         logger.info('Loading Google Ads search campaigns')
         search_ad_groups = self.search_ad_groups(names=names, customer_id=customer_id)
+        search_campaign_assets = self.search_campaign_assets(customer_id=customer_id)
         query = """
             SELECT campaign.name,
                    campaign.resource_name,
@@ -210,8 +245,16 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
         """
         campaigns: list[SearchCampaign] = []
         for row in self._search_query_rows(query=query, customer_id=customer_id):
-            ad_groups = search_ad_groups.get(row.campaign.resource_name, [])
-            campaign = SearchCampaign.from_message(row, names=names, ad_groups=ad_groups)
+            campaign_id = row.campaign.resource_name
+            assets = search_campaign_assets.get(campaign_id, Assets())
+            campaign = SearchCampaign.from_message(
+                row,
+                sitelinks=assets.sitelinks,
+                callouts=assets.callouts,
+                structured_snippets=assets.structured_snippets,
+                ad_groups=search_ad_groups.get(campaign_id, []),
+                names=names,
+            )
             campaigns.append(campaign)
         return campaigns
 
@@ -219,7 +262,8 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
     def ads_header() -> str:  # pylint: disable=arguments-differ
         return """
             from stormware.google.ads.resources import (
-                Budget, Description, Headline, SearchAd, SearchAdGroup, SearchCampaign,
+                Budget, Callout, Description, Headline, SearchAd, SearchAdGroup, SearchCampaign,
+                Sitelink, StructuredSnippet,
             )
         """
 

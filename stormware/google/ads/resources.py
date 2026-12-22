@@ -40,8 +40,8 @@ class Description:
 class SearchAd(Resource):
     headlines: list[Headline]
     descriptions: list[Description]
-    final_urls: list[str]
-    final_mobile_urls: list[str]
+    urls: list[str]
+    mobile_urls: list[str]
 
     def __str__(self) -> str:
         return f'{self.headlines[0].text} {super().__str__()}'
@@ -59,8 +59,8 @@ class SearchAd(Resource):
             resource_id=message.resource_name,
             headlines=headlines,
             descriptions=[Description.from_message(message) for message in ad.descriptions],
-            final_urls=list(message.ad.final_urls),
-            final_mobile_urls=list(message.ad.final_mobile_urls),
+            urls=list(message.ad.final_urls),
+            mobile_urls=list(message.ad.final_mobile_urls),
         )
 
 
@@ -133,11 +133,73 @@ class Budget:
         )
 
 
+@dataclass(kw_only=True, order=True)
+class Sitelink:
+    text: str
+    urls: list[str]
+    mobile_urls: list[str] = field(default_factory=list)
+    descriptions: list[str] = field(default_factory=list)
+
+    def __repr__(self) -> str:
+        args = [f'text={self.text!r}', f'urls={self.urls!r}']
+        if self.mobile_urls:
+            args.append(f'mobile_urls={self.mobile_urls!r}')
+        if self.descriptions:
+            args.append(f'descriptions={self.descriptions!r}')
+        return f'Sitelink({", ".join(args)})'
+
+    @classmethod
+    def from_message(cls, message: Message) -> Self:
+        sitelink = message.sitelink_asset
+        descriptions = [sitelink.description1, sitelink.description2]
+        return cls(
+            text=sitelink.link_text,
+            urls=list(message.final_urls),
+            mobile_urls=list(message.final_mobile_urls),
+            descriptions=[description for description in descriptions if description],
+        )
+
+
+@dataclass(kw_only=True, order=True)
+class Callout:
+    text: str
+
+    @classmethod
+    def from_message(cls, message: Message) -> Self:
+        return cls(text=message.callout_asset.callout_text)
+
+
+@dataclass(kw_only=True, order=True)
+class StructuredSnippet:
+    header: str
+    values: list[str]
+
+    @classmethod
+    def from_message(cls, message: Message) -> Self:
+        snippet = message.structured_snippet_asset
+        return cls(header=snippet.header, values=list(snippet.values))
+
+
+@dataclass(kw_only=True)
+class Assets:
+    sitelinks: list[Sitelink] = field(default_factory=list)
+    callouts: list[Callout] = field(default_factory=list)
+    structured_snippets: list[StructuredSnippet] = field(default_factory=list)
+
+
 @dataclass(kw_only=True)
 class SearchCampaign(Resource):
     name: str
     budget: Budget
+    sitelinks: list[Sitelink]
+    callouts: list[Callout]
+    structured_snippets: list[StructuredSnippet]
     ad_groups: list[SearchAdGroup] = field(compare=False)
+
+    def __post_init__(self) -> None:
+        self.sitelinks = sorted(self.sitelinks)
+        self.callouts = sorted(self.callouts)
+        self.structured_snippets = sorted(self.structured_snippets)
 
     def __str__(self) -> str:
         return f'{self.name} {super().__str__()}'
@@ -150,6 +212,9 @@ class SearchCampaign(Resource):
         cls,
         message: Message,
         *,
+        sitelinks: list[Sitelink],
+        callouts: list[Callout],
+        structured_snippets: list[StructuredSnippet],
         ad_groups: list[SearchAdGroup],
         names: dict[str, str] | None = None,
     ) -> Self:
@@ -159,6 +224,9 @@ class SearchCampaign(Resource):
             resource_name=name,
             resource_id=campaign.resource_name,
             name=campaign.name,
-            ad_groups=ad_groups,
             budget=Budget.from_message(message),
+            sitelinks=sitelinks,
+            callouts=callouts,
+            structured_snippets=structured_snippets,
+            ad_groups=ad_groups,
         )
