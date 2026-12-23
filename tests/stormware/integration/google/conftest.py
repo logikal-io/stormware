@@ -11,7 +11,6 @@ from stormware.google.sheets import Spreadsheet
 # Shared drives > Logikal > Software Engineering > Stormware > Test Sheet
 TEST_SHEET = '1VV0cBAVeFTA5WUXYLvwmgZJtv-vV-q2uYr40lDAH3HA'
 TEST_USER_EMAIL = 'test.user@logikal.io'
-TEST_GOOGLE_ADS_CUSTOMER_ID = '228-834-0350'  # Logikal GmbH
 
 
 @fixture
@@ -34,6 +33,5 @@ def gmail() -> Iterator[Gmail]:
 
 @fixture
 def google_ads() -> Iterator[GoogleAds]:
-    auth = GCPAuth(oauth_user_email=TEST_USER_EMAIL)
-    with GoogleAds(auth=auth, customer_id=TEST_GOOGLE_ADS_CUSTOMER_ID) as google_ads_obj:
+    with GoogleAds() as google_ads_obj:
         yield google_ads_obj

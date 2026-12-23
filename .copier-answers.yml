@@ -12,6 +12,7 @@ classifiers:
 cloud: true
 description: API connectors for data analysis and task automation
 extras:
+- ads
 - google
 - google-ads
 - google-bigquery
@@ -24,5 +25,6 @@ keywords:
 - connector
 license: mit
 name: stormware
-scripts: []
+scripts:
+- ma
 title: Stormware

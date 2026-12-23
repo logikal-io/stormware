@@ -1,0 +1,23 @@
+{
+    "google": {
+        "resource_id_names": {
+            "customers/2288340350/campaigns/23970238275": "mindlab",
+            "customers/2288340350/adGroups/196541056014": "mindlab.mindlab",
+            "customers/2288340350/adGroupAds/196541056014~814207050931": "mindlab.mindlab.mindlab"
+        },
+        "geo_id_locations": {
+            "geoTargetConstants/2756": {
+                "location_type": "Country",
+                "name": "Switzerland",
+                "canonical_name": "Switzerland",
+                "country_code": "CH"
+            },
+            "geoTargetConstants/2826": {
+                "location_type": "Country",
+                "name": "United Kingdom",
+                "canonical_name": "United Kingdom",
+                "country_code": "GB"
+            }
+        }
+    }
+}

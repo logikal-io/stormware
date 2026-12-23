@@ -1,5 +1,6 @@
 -e .
 -r core.txt
+-r extras/ads.txt
 -r extras/google.txt
 -r extras/google_ads.txt
 -r extras/google_bigquery.txt
