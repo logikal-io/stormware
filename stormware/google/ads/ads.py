@@ -4,6 +4,8 @@ Google Ads API connector.
 # Documentation: https://developers.google.com/google-ads/api
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
+from dataclasses import asdict
+from json import dumps
 from logging import getLogger
 
 import pandas as pd
@@ -12,12 +14,12 @@ from google.protobuf.json_format import MessageToDict
 from google.protobuf.message import Message
 from logikal_utils.project import tool_config
 
-from stormware.ads.ads import AdsManager
+from stormware.ads.ads import AdsManager, ProviderState
 from stormware.ads.resource import Resource
 from stormware.client_manager import ClientManager
 from stormware.google.ads.resources import (
-    Assets, Call, Callout, SearchAd, SearchAdGroup,
-    SearchCampaign, Sitelink, StructuredSnippet, WhatsAppMessage,
+    Assets, Call, Callout, Location, SearchAd, SearchAdGroup,
+    SearchCampaign, Sitelink, StructuredSnippet, Targeting, WhatsAppMessage,
 )
 from stormware.google.auth import GCPAuth
 from stormware.google.connector import Connector
@@ -117,7 +119,7 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
             yield from batch.results
 
     def search_ads(
-        self, names: dict[str, str] | None = None, customer_id: str | None = None,
+        self, resource_id_names: dict[str, str] | None = None, customer_id: str | None = None,
     ) -> dict[str, list[SearchAd]]:
         """
         Return Google Ads responsive search ads, grouped by ad group resource ID.
@@ -137,7 +139,7 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
         """
         ads: dict[str, list[SearchAd]] = defaultdict(list)
         for row in self._search_query_rows(query=query, customer_id=customer_id):
-            ad = SearchAd.from_message(row.ad_group_ad, names=names)
+            ad = SearchAd.from_message(row.ad_group_ad, resource_id_names=resource_id_names)
             ads[row.ad_group_ad.ad_group].append(ad)
         return dict(ads)
 
@@ -166,13 +168,13 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
         return dict(keywords)
 
     def search_ad_groups(
-        self, names: dict[str, str] | None = None, customer_id: str | None = None,
+        self, resource_id_names: dict[str, str] | None = None, customer_id: str | None = None,
     ) -> dict[str, list[SearchAdGroup]]:
         """
         Return Google Ads search ad groups, grouped by campaign resource ID.
         """
         logger.info('Loading Google Ads search ad groups')
-        search_ads = self.search_ads(customer_id=customer_id, names=names)
+        search_ads = self.search_ads(resource_id_names=resource_id_names, customer_id=customer_id)
         search_keywords = self.search_keywords(customer_id=customer_id)
         query = """
             SELECT ad_group.name,
@@ -186,7 +188,7 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
             resource_id = row.ad_group.resource_name
             ad_group = SearchAdGroup.from_message(
                 row.ad_group,
-                names=names,
+                resource_id_names=resource_id_names,
                 ads=search_ads.get(resource_id, []),
                 keywords=search_keywords.get(resource_id, []),
             )
@@ -239,15 +241,84 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
                 campaign_assets.whatsapp_messages.append(WhatsAppMessage.from_message(row.asset))
         return dict(assets)
 
+    def _geo_target_locations(
+        self,
+        geo_ids: set[str],
+        batch_size: int = 1000,
+        customer_id: str | None = None,
+    ) -> dict[str, Location]:
+        logger.info('Loading Google Ads geographic target locations')
+        locations: dict[str, Location] = {}
+        ordered = sorted(geo_ids)
+        for start in range(0, len(ordered), batch_size):
+            batch = ordered[start:start + batch_size]
+            literals = ', '.join(dumps(value, ensure_ascii=False) for value in batch)
+            query = f"""
+                SELECT geo_target_constant.resource_name,
+                       geo_target_constant.target_type,
+                       geo_target_constant.name,
+                       geo_target_constant.canonical_name,
+                       geo_target_constant.country_code
+                FROM geo_target_constant
+                WHERE geo_target_constant.resource_name IN ({literals})
+            """  # nosec: literals are escaped
+            for row in self._search_query_rows(query=query, customer_id=customer_id):
+                message = row.geo_target_constant
+                locations[message.resource_name] = Location.from_message(message)
+        return locations
+
+    def search_campaign_targeting(self, customer_id: str | None = None) -> dict[str, Targeting]:
+        """
+        Return Google Ads search campaign targeting, grouped by campaign resource ID.
+        """
+        logger.info('Loading Google Ads search campaign targeting')
+        query = """
+            SELECT campaign_criterion.campaign,
+                   campaign_criterion.type,
+                   campaign_criterion.negative,
+                   campaign_criterion.location.geo_target_constant,
+                   campaign_criterion.proximity.geo_point.latitude_in_micro_degrees,
+                   campaign_criterion.proximity.geo_point.longitude_in_micro_degrees,
+                   campaign_criterion.proximity.radius,
+                   campaign_criterion.proximity.radius_units,
+                   campaign_criterion.age_range.type,
+                   campaign_criterion.gender.type,
+                   campaign_criterion.income_range.type
+            FROM campaign_criterion
+            WHERE campaign.advertising_channel_type = 'SEARCH'
+              AND campaign.status != 'REMOVED'
+              AND campaign_criterion.status = 'ENABLED'
+              AND campaign_criterion.type IN (
+                  'LOCATION', 'PROXIMITY', 'AGE_RANGE', 'GENDER', 'INCOME_RANGE'
+              )
+        """
+        criteria_by_campaign_id: dict[str, list[Message]] = defaultdict(list)
+        geo_ids: set[str] = set()
+        for row in self._search_query_rows(query=query, customer_id=customer_id):
+            criterion = row.campaign_criterion
+            criteria_by_campaign_id[criterion.campaign].append(criterion)
+            if criterion.HasField('location'):
+                geo_ids.add(criterion.location.geo_target_constant)
+
+        geo_id_locations = self._geo_target_locations(geo_ids, customer_id=customer_id)
+        return {
+            campaign_id: Targeting.from_messages(criteria, geo_id_locations=geo_id_locations)
+            for campaign_id, criteria in criteria_by_campaign_id.items()
+        }
+
     def search_campaigns(
-        self, names: dict[str, str] | None = None, customer_id: str | None = None
+        self, resource_id_names: dict[str, str] | None = None, customer_id: str | None = None,
     ) -> list[SearchCampaign]:
         """
         Return Google Ads search campaigns.
         """
         logger.info('Loading Google Ads search campaigns')
-        search_ad_groups = self.search_ad_groups(names=names, customer_id=customer_id)
+        search_ad_groups = self.search_ad_groups(
+            resource_id_names=resource_id_names,
+            customer_id=customer_id,
+        )
         search_campaign_assets = self.search_campaign_assets(customer_id=customer_id)
+        search_campaign_targeting = self.search_campaign_targeting(customer_id=customer_id)
         query = """
             SELECT campaign.name,
                    campaign.resource_name,
@@ -260,24 +331,112 @@ class GoogleAds(Connector, ClientManager[GoogleAdsClient], AdsManager):
         campaigns: list[SearchCampaign] = []
         for row in self._search_query_rows(query=query, customer_id=customer_id):
             campaign_id = row.campaign.resource_name
-            assets = search_campaign_assets.get(campaign_id, Assets())
-            campaign = SearchCampaign.from_message(
+            campaigns.append(SearchCampaign.from_message(
                 row,
-                assets=assets,
+                assets=search_campaign_assets.get(campaign_id, Assets()),
                 ad_groups=search_ad_groups.get(campaign_id, []),
-                names=names,
-            )
-            campaigns.append(campaign)
+                targeting=search_campaign_targeting.get(campaign_id),
+                resource_id_names=resource_id_names,
+            ))
         return campaigns
+
+    @staticmethod
+    def _resource_paths(resources: Sequence[Resource]) -> list[tuple[str, Resource]]:
+        paths: list[tuple[str, Resource]] = []
+        seen: set[str] = set()
+
+        def walk(items: Sequence[Resource], *, prefix: str) -> None:
+            for resource in items:
+                if (path := f'{prefix}{resource.resource_name}') in seen:
+                    raise RuntimeError(f'Duplicate resource name "{path}" for provider "google"')
+                seen.add(path)
+                paths.append((path, resource))
+                walk(resource.children(), prefix=f'{path}.')
+
+        walk(resources, prefix='')
+        return paths
+
+    @classmethod
+    def _resource_id_names(cls, resources: Sequence[Resource]) -> dict[str, str]:
+        resource_id_names: dict[str, str] = {}
+        for path, resource in cls._resource_paths(resources):
+            if not resource.resource_id:
+                raise RuntimeError(f'Missing resource ID at "{path}" for provider "google"')
+            resource_id_names[resource.resource_id] = path
+        return resource_id_names
+
+    @staticmethod
+    def _locations(resources: Sequence[Resource]) -> list[Location]:
+        locations: list[Location] = []
+        for resource in resources:
+            targeting = getattr(resource, 'targeting', None)
+            if isinstance(targeting, Targeting):
+                locations.extend(targeting.include_locations)
+                locations.extend(targeting.exclude_locations)
+        return locations
+
+    @classmethod
+    def _geo_id_locations(cls, resources: Sequence[Resource]) -> dict[str, dict[str, str]]:
+        geo_id_locations: dict[str, dict[str, str]] = {}
+        geo_ids_by_labels: dict[tuple[str, ...], str] = {}
+        for location in cls._locations(resources):
+            labels = location.labels
+            if not (geo_id := location.geo_id):
+                raise RuntimeError(f'Missing geo ID for {labels!r}')
+            existing_geo_id = geo_ids_by_labels.get(labels)
+            if existing_geo_id and existing_geo_id != geo_id:
+                raise RuntimeError(f'Ambiguous geo ID for {labels!r}')
+            geo_ids_by_labels[labels] = geo_id
+            fields = asdict(location)
+            del fields['geo_id']
+            geo_id_locations[geo_id] = fields
+        return dict(sorted(geo_id_locations.items()))
+
+    @classmethod
+    def _set_resource_ids(
+        cls, resources: Sequence[Resource], resource_id_names: dict[str, str],
+    ) -> None:
+        resource_ids = {path: resource_id for resource_id, path in resource_id_names.items()}
+        for path, resource in cls._resource_paths(resources):
+            resource.resource_id = resource_ids.get(path)
+
+    @classmethod
+    def _set_geo_ids(
+        cls, resources: Sequence[Resource], geo_id_locations: dict[str, dict[str, str]],
+    ) -> None:
+        geo_ids = {
+            Location(**fields).labels: geo_id for geo_id, fields in geo_id_locations.items()
+        }
+        for location in cls._locations(resources):
+            location.geo_id = geo_ids.get(location.labels)
 
     @staticmethod
     def ads_header() -> str:  # pylint: disable=arguments-differ
         return """
             from stormware.google.ads.resources import (
-                Budget, Call, Callout, Description, Headline, SearchAd, SearchAdGroup,
-                SearchCampaign, Sitelink, StructuredSnippet, WhatsAppMessage,
+                Budget, Call, Callout, Description, Headline, Location, RadiusTarget, SearchAd,
+                SearchAdGroup, SearchCampaign, Sitelink, StructuredSnippet, Targeting,
+                WhatsAppMessage,
             )
         """
 
-    def ads_resources(self, names: dict[str, str] | None = None) -> Sequence[Resource]:
-        return self.search_campaigns(names=names)
+    def ads_resources(self, resource_id_names: dict[str, str] | None = None) -> Sequence[Resource]:
+        return self.search_campaigns(resource_id_names=resource_id_names)
+
+    def ads_state(self, resources: Sequence[Resource]) -> ProviderState:
+        return {
+            'resource_id_names': self._resource_id_names(resources),
+            'geo_id_locations': self._geo_id_locations(resources),
+        }
+
+    def list(self, resources: Sequence[Resource], state: ProviderState) -> None:
+        # Update IDs
+        resource_id_names: dict[str, str] = state['resource_id_names']
+        geo_id_locations: dict[str, dict[str, str]] = state['geo_id_locations']
+
+        self._set_resource_ids(resources, resource_id_names=resource_id_names)
+        self._set_geo_ids(resources, geo_id_locations=geo_id_locations)
+
+        # Print rows
+        actual = self.ads_resources(resource_id_names=resource_id_names)
+        self.print_rows(actual=actual, expected=resources)

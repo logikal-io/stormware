@@ -12,9 +12,11 @@ class Resource(ABC):
     resource_id: str | None = field(default=None, repr=False)
 
     @staticmethod
-    def normalized_name(resource_id: str, name: str, names: dict[str, str] | None = None) -> str:
-        if names is not None and resource_id in names:
-            return names[resource_id].rsplit('.', 1)[-1]
+    def normalized_name(
+        resource_id: str, name: str, resource_id_names: dict[str, str] | None = None,
+    ) -> str:
+        if resource_id_names is not None and resource_id in resource_id_names:
+            return resource_id_names[resource_id].rsplit('.', 1)[-1]
 
         # Fallback
         name = name.lower()

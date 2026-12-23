@@ -24,7 +24,7 @@ def test_list(capteesys: CaptureFixture[str], mocker: MockerFixture) -> None:
     assert not main(['--ads-dir', str(ADS_DIR), 'list'])
     output = capteesys.readouterr().out
 
-    assert f'{colored("●", "green")} MindLab' in output
-    assert f'{colored("●", "yellow")} MindLab' in output
-    assert f'{colored("+", "yellow")} New campaign' in output
-    assert f'{colored("✕", "red")} Hypercharge' in output
+    assert f'\n{colored("●", "green")} MindLab ' in output
+    assert f'\n  {colored("●", "yellow")} MindLab ' in output
+    assert f'\n{colored("+", "yellow")} New campaign ' in output
+    assert f'\n{colored("✕", "red")} Hypercharge ' in output

@@ -1,5 +1,20 @@
 from stormware.google.ads.resources import (
-    Budget, Description, Headline, SearchAd, SearchAdGroup, SearchCampaign,
+    Budget, Description, Headline, Location, RadiusTarget,
+    SearchAd, SearchAdGroup, SearchCampaign, Targeting,
+)
+
+COUNTRY_SWITZERLAND = Location(
+    location_type='Country',
+    name='Switzerland',
+    canonical_name='Switzerland',
+    country_code='CH',
+)
+
+RADIUS_BERLIN_1_KM = RadiusTarget(
+    latitude='52.520007',
+    longitude='13.404954',
+    radius='1.0',
+    unit='km',
 )
 
 EXISTING_AD = SearchAd(
@@ -17,7 +32,6 @@ EXISTING_AD = SearchAd(
         Description('Open source and completely free.', pinned_to=2),
     ],
     urls=['https://docs.logikal.io/mindlab/latest/'],
-    mobile_urls=[],
 )
 
 EXISTING_AD_GROUP = SearchAdGroup(
@@ -35,6 +49,10 @@ EXISTING_CAMPAIGN = SearchCampaign(
     resource_name='mindlab',
     name='MindLab',
     budget=Budget(amount='10.00', currency_code='CHF', period='daily'),
+    targeting=Targeting(
+        include_locations=[COUNTRY_SWITZERLAND],
+        include_radii=[RADIUS_BERLIN_1_KM],
+    ),
     sitelinks=[],
     callouts=[],
     structured_snippets=[],
@@ -47,7 +65,6 @@ NEW_AD = SearchAd(
     headlines=[Headline('New ad')],
     descriptions=[Description('New ad description')],
     urls=['https://logikal.io'],
-    mobile_urls=[],
 )
 
 NEW_AD_GROUP = SearchAdGroup(

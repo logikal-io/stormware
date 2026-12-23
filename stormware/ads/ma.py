@@ -50,11 +50,19 @@ def main(args: Sequence[str] = tuple(sys.argv[1:])) -> int:
             with ads_manager_class() as ads_manager:
                 header = ads_manager.ads_header()
                 resources = ads_manager.ads_resources()
-            ads.write(provider=provider, header=header, resources=resources)
+                state = ads_manager.ads_state(resources)
+            ads.update_provider_resources(
+                provider=provider,
+                header=header,
+                resources=resources,
+                state=state,
+            )
         else:
             logger.info(f'Listing ads for provider {provider_str}')
-            ads_object = ads.read(provider=provider)
             with ads_manager_class() as ads_manager:
-                ads_manager.list(ads=ads_object, names=ads.resource_names(provider=provider))
+                ads_manager.list(
+                    resources=ads.provider_resources(provider),
+                    state=ads.provider_state(provider),
+                )
 
     return 0

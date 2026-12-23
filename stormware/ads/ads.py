@@ -6,6 +6,7 @@ from logging import getLogger
 from pathlib import Path
 from runpy import run_path
 from textwrap import dedent
+from typing import Any
 
 import black
 from termcolor import colored
@@ -19,12 +20,14 @@ PROVIDER_PATH = {
     'google': 'google_ads',
 }
 
+ProviderState = dict[str, Any]
+
 
 class Ads:
     def __init__(self, path: Path, providers: list[str], init: bool):
         # Load ads state
         self._state_path = path / 'state.json'
-        self._state = self.load_state(init=init)
+        self._state = self._load_state(init=init)
 
         # Check and set provider paths
         self._provider_path = {}
@@ -49,10 +52,7 @@ class Ads:
                     raise RuntimeError('Ads file overwrite canceled')
                 print()
 
-    def resource_names(self, provider: str) -> dict[str, str]:
-        return self._state[provider]
-
-    def load_state(self, init: bool) -> dict[str, dict[str, str]]:
+    def _load_state(self, init: bool) -> dict[str, ProviderState]:
         if not init and not self._state_path.is_file():
             raise RuntimeError(f'Ads state file "{self._state_path}" not found')
         if self._state_path.is_file():
@@ -61,72 +61,35 @@ class Ads:
             return json.loads(state)  # type: ignore[no-any-return]
         return {}
 
-    def update_state(self, provider: str, resource_names: dict[str, str]) -> None:
-        logger.info(f'Updating ads state file "{self._state_path}"')
-        self._state[provider] = resource_names
-        self._state_path.write_text(json.dumps(self._state), encoding='utf-8')
+    def provider_state(self, provider: str) -> ProviderState:
+        return self._state[provider]
 
-    def read(self, provider: str) -> Sequence[Resource]:
-        # Read ads file
+    def provider_resources(self, provider: str) -> Sequence[Resource]:
         path = self._provider_path[provider]
         logger.info(f'Reading ads file "{path}"')
         resources: Sequence[Resource] = run_path(str(path))['ADS']
-
-        # Update resource IDs from state
-        resource_names = self.resource_names(provider)
-        resource_ids = {name: resource_id for resource_id, name in resource_names.items()}
-        seen_paths: set[str] = set()
-
-        def add_resource_ids(resources: Sequence[Resource], prefix: str = '') -> None:
-            for resource in resources:
-                if (resource_path := f'{prefix}{resource.resource_name}') in seen_paths:
-                    error = f'Duplicate resource name "{resource_path}" for provider "{provider}"'
-                    raise RuntimeError(error)
-                seen_paths.add(resource_path)
-                resource.resource_id = resource_ids.get(resource_path)
-                add_resource_ids(resource.children(), prefix=f'{resource_path}.')
-
-        add_resource_ids(resources)
         return resources
 
-    def write(self, provider: str, header: str, resources: Sequence[Resource]) -> None:
-        # Get resource names
-        def get_resource_names(
-            resources: Sequence[Resource], names: dict[str, str] | None = None, prefix: str = '',
-        ) -> dict[str, str]:
-            names = names if names else {}
-            for resource in resources:
-                resource_path = f'{prefix}{resource.resource_name}'
-                if not resource.resource_id:
-                    error = f'Missing resource ID at "{resource_path}" for provider "{provider}"'
-                    raise RuntimeError(error)
-                names[resource.resource_id] = resource_path
-                names.update(get_resource_names(
-                    resources=resource.children(), names=names, prefix=f'{resource_path}.',
-                ))
-            return names
-
-        resource_names = get_resource_names(resources=resources)
-
-        # Check duplicate resource names
-        seen_paths: set[str] = set()
-        for resource_path in resource_names.values():
-            if resource_path in seen_paths:
-                error = f'Duplicate resource name "{resource_path}" for provider "{provider}"'
-                raise RuntimeError(error)
-            seen_paths.add(resource_path)
-
-        # Write ads file
-        path = self._provider_path[provider]
-        logger.info(f'Writing ads file "{path}"')
+    def update_provider_resources(
+        self,
+        provider: str,
+        header: str,
+        resources: Sequence[Resource],
+        state: ProviderState,
+    ) -> None:
+        # Update ads file
+        ads_path = self._provider_path[provider]
+        logger.info(f'Updating ads file "{ads_path}"')
         mode = black.Mode(line_length=99, string_normalization=False, preview=True)
         source = black.format_str(f'{dedent(header)}\nADS = {resources!r}\n', mode=mode)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.unlink(missing_ok=True)
-        path.write_text(source, encoding='utf-8')
+        ads_path.parent.mkdir(parents=True, exist_ok=True)
+        ads_path.unlink(missing_ok=True)
+        ads_path.write_text(source, encoding='utf-8')
 
-        # Update state
-        self.update_state(provider=provider, resource_names=resource_names)
+        # Update state file
+        logger.info(f'Updating ads state file "{self._state_path}"')
+        self._state[provider] = state
+        self._state_path.write_text(json.dumps(self._state, indent=2), encoding='utf-8')
 
 
 class AdsManager(ABC):
@@ -135,13 +98,18 @@ class AdsManager(ABC):
         ...
 
     @abstractmethod
-    def ads_resources(self, names: dict[str, str] | None = None) -> Sequence[Resource]:
+    def ads_resources(self, resource_id_names: dict[str, str] | None = None) -> Sequence[Resource]:
         ...
 
-    def list(self, ads: Sequence[Resource], names: dict[str, str]) -> None:
-        self._print_rows(actual=self.ads_resources(names=names), expected=ads)
+    @abstractmethod
+    def ads_state(self, resources: Sequence[Resource]) -> ProviderState:
+        ...
 
-    def _print_rows(
+    @abstractmethod
+    def list(self, resources: Sequence[Resource], state: ProviderState) -> None:
+        ...
+
+    def print_rows(
         self,
         actual: Iterable[Resource],
         expected: Iterable[Resource],
@@ -157,6 +125,10 @@ class AdsManager(ABC):
             expected_children = expected_resource.children() if expected_resource else []
             status = status_symbol(actual=actual_resource, expected=expected_resource)
             print(f'{indent or '\n'}{status} {actual_resource or resource}')
-            self._print_rows(actual_children, expected_children, indent=indent + '  ')
+            self.print_rows(
+                actual=actual_children,
+                expected=expected_children,
+                indent=indent + '  ',
+            )
         if all_ids and not indent:
             print()
