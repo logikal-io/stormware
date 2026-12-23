@@ -217,7 +217,7 @@ class Assets:
 
 
 @dataclass(kw_only=True, eq=False)
-class Location:  # pylint: disable=eq-without-hash  # Geo IDs can change during resolution.
+class Location:  # pylint: disable=eq-without-hash
     location_type: str
     name: str
     canonical_name: str

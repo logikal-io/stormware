@@ -11,6 +11,12 @@
                 "name": "Switzerland",
                 "canonical_name": "Switzerland",
                 "country_code": "CH"
+            },
+            "geoTargetConstants/2826": {
+                "location_type": "Country",
+                "name": "United Kingdom",
+                "canonical_name": "United Kingdom",
+                "country_code": "GB"
             }
         }
     }

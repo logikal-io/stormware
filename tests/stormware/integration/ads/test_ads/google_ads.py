@@ -10,11 +10,25 @@ COUNTRY_SWITZERLAND = Location(
     country_code='CH',
 )
 
+COUNTRY_UNITED_KINGDOM = Location(
+    location_type='Country',
+    name='United Kingdom',
+    canonical_name='United Kingdom',
+    country_code='GB',
+)
+
 RADIUS_BERLIN_1_KM = RadiusTarget(
     latitude='52.520007',
     longitude='13.404954',
     radius='1.0',
     unit='km',
+)
+
+RADIUS_NEW_YORK_1_MI = RadiusTarget(
+    latitude='40.712775',
+    longitude='-74.005973',
+    radius='1.0',
+    unit='mi',
 )
 
 EXISTING_AD = SearchAd(
@@ -50,8 +64,9 @@ EXISTING_CAMPAIGN = SearchCampaign(
     name='MindLab',
     budget=Budget(amount='10.00', currency_code='CHF', period='daily'),
     targeting=Targeting(
-        include_locations=[COUNTRY_SWITZERLAND],
-        include_radii=[RADIUS_BERLIN_1_KM],
+        include_locations=[COUNTRY_SWITZERLAND, COUNTRY_UNITED_KINGDOM],
+        include_radii=[RADIUS_BERLIN_1_KM, RADIUS_NEW_YORK_1_MI],
+        exclude_demographics=['age_range:AGE_RANGE_18_24', 'age_range:AGE_RANGE_65_UP'],
     ),
     sitelinks=[
         Sitelink(text='Magics', urls=['https://docs.logikal.io/mindlab/latest/magics.html']),

@@ -5,7 +5,7 @@ from pandas.testing import assert_frame_equal
 
 from stormware.google.ads import GoogleAds
 from tests.stormware.integration.ads.test_ads.google_ads import (
-    COUNTRY_SWITZERLAND, EXISTING_CAMPAIGN,
+    COUNTRY_SWITZERLAND, COUNTRY_UNITED_KINGDOM, EXISTING_CAMPAIGN,
 )
 
 
@@ -41,10 +41,14 @@ def test_empty_report(google_ads: GoogleAds) -> None:
 def test_campaigns(google_ads: GoogleAds) -> None:
     campaigns = google_ads.search_campaigns()
     resource_id = 'customers/2288340350/campaigns/23970238275'
-    geo_id = 'geoTargetConstants/2756'
+    ch_geo_id = 'geoTargetConstants/2756'
+    uk_geo_id = 'geoTargetConstants/2826'
     assert EXISTING_CAMPAIGN.targeting is not None
     targeting = replace(
         EXISTING_CAMPAIGN.targeting,
-        include_locations=[replace(COUNTRY_SWITZERLAND, geo_id=geo_id)],
+        include_locations=[
+            replace(COUNTRY_SWITZERLAND, geo_id=ch_geo_id),
+            replace(COUNTRY_UNITED_KINGDOM, geo_id=uk_geo_id),
+        ],
     )
     assert replace(EXISTING_CAMPAIGN, resource_id=resource_id, targeting=targeting) in campaigns
