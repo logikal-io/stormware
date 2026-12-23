@@ -1,6 +1,6 @@
 from stormware.google.ads.resources import (
-    Budget, Description, Headline, Location, RadiusTarget,
-    SearchAd, SearchAdGroup, SearchCampaign, Targeting,
+    Budget, Call, Callout, Description, Headline, Location, RadiusTarget, SearchAd,
+    SearchAdGroup, SearchCampaign, Sitelink, StructuredSnippet, Targeting, WhatsAppMessage,
 )
 
 COUNTRY_SWITZERLAND = Location(
@@ -53,10 +53,34 @@ EXISTING_CAMPAIGN = SearchCampaign(
         include_locations=[COUNTRY_SWITZERLAND],
         include_radii=[RADIUS_BERLIN_1_KM],
     ),
-    sitelinks=[],
-    callouts=[],
-    structured_snippets=[],
-    calls=[],
+    sitelinks=[
+        Sitelink(text='Magics', urls=['https://docs.logikal.io/mindlab/latest/magics.html']),
+        Sitelink(
+            text='Plotting',
+            urls=['https://docs.logikal.io/mindlab/latest/plotting.html'],
+            descriptions=['Create professional plots easily.', 'Sensible plots.'],
+        ),
+    ],
+    callouts=[
+        Callout(text='Data science toolbox'),
+        Callout(text='Free and open source'),
+    ],
+    structured_snippets=[
+        StructuredSnippet(
+            header='Service catalog',
+            values=['Data science toolbox', 'Plotting', 'Magics'],
+        ),
+    ],
+    calls=[Call(country_code='CH', phone_number='078 123 4567')],
+    whatsapp_messages=[
+        WhatsAppMessage(
+            country_code='CH',
+            phone_number='078 123 4567',
+            starter_message='Hello!',
+            call_to_action='LEARN_MORE',
+            call_to_action_description='Call us to learn more.',
+        ),
+    ],
     ad_groups=[EXISTING_AD_GROUP],
 )
 
